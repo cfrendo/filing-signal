@@ -32,10 +32,13 @@ def download(url):
     if host not in HOSTS.values() or not url.startswith("https://"):
         raise ValueError(f"Unexpected filing source: {url}")
 
-    contact = os.environ.get(
-        "SEC_CONTACT_EMAIL", ""
-    ).strip() or "https://github.com/cfrendo/filing-signal"
-    request = Request(url, headers={"User-Agent": f"Filing Signal ({contact})"})
+    user_agent = "Filing Signal (https://github.com/cfrendo/filing-signal)"
+    if host == HOSTS["corporate"]:
+        contact = os.environ.get("SEC_CONTACT_EMAIL", "").strip()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", contact, re.ASCII) or not contact.isascii():
+            raise ValueError("Set SEC_CONTACT_EMAIL to a monitored contact for SEC EDGAR requests")
+        user_agent = f"Filing Signal {contact}"
+    request = Request(url, headers={"User-Agent": user_agent})
     for delay in (1, 3, None):
         time.sleep(0.35)
         try:
@@ -170,6 +173,16 @@ def write_feed(output, feed):
     temporary.replace(output)
 
 
+def report_source_failure(kind, error):
+    detail = f"HTTP {error.code} when requesting {error.geturl()}" if isinstance(error, HTTPError) else str(error)
+    message = f"{kind} refresh failed: {detail}"
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        escaped = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print(f"::warning::{escaped}", file=sys.stderr)
+    else:
+        print(message, file=sys.stderr)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
@@ -200,7 +213,7 @@ def main():
                     raise ValueError(f"Duplicate record ID returned by {kind}: {record['id']}")
                 seen.add(record["id"])
         except (KeyError, OSError, TypeError, ValueError, RuntimeError) as error:
-            print(f"{kind} refresh failed: {error}", file=sys.stderr)
+            report_source_failure(kind, error)
             continue
 
         additions.extend(records)

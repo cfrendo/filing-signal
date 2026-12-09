@@ -42,7 +42,7 @@ jobs:
       - name: Refresh each filing source
         if: github.event_name == 'schedule' || inputs.refresh
         env:
-          SEC_CONTACT_EMAIL: ${{ vars.SEC_CONTACT_EMAIL }}
+          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
         run: python3 scripts/refresh_filings.py
 
       - name: Validate the files to publish
