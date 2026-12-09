@@ -43,7 +43,19 @@ jobs:
         if: github.event_name == 'schedule' || inputs.refresh
         env:
           SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
-        run: python3 scripts/refresh_filings.py
+        run: |
+          house_exit=0
+          sec_exit=0
+          timeout --kill-after=15s 3m python3 scripts/refresh_filings.py --source congress || house_exit=$?
+          timeout --kill-after=15s 15m python3 scripts/refresh_filings.py --source corporate || sec_exit=$?
+          rm -f dist/filings.tmp
+          if [ "$house_exit" -eq 124 ]; then
+            echo "::warning::House refresh timed out. Preserving its last verified snapshot."
+          fi
+          if [ "$sec_exit" -eq 124 ]; then
+            echo "::warning::SEC refresh timed out. Preserving its last verified snapshot."
+          fi
+          test "$house_exit" -eq 0 || test "$sec_exit" -eq 0
 
       - name: Validate the files to publish
         run: |

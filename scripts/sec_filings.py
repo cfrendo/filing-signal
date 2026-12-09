@@ -210,12 +210,16 @@ def _transactions(document, accession, cik, filed_date):
         }
 
 
-def fetch_sec_filings(start, end, get):
+def fetch_sec_filings(start, end, get, processed=None):
     """Fetch eligible Form 4 transactions for inclusive EDGAR filing dates.
 
     The caller supplies the rate-limited SEC client and its declared User-Agent.
     The full-index archive covers the quarter through the last published index.
     A missing or unreadable index or indexed submission aborts the run.
+
+    If supplied, processed maps accessions to ISO filing dates. Entries for
+    newly read submissions are added after the full fetch succeeds, including
+    submissions whose transactions were outside the feed's coverage.
     """
     if start > end:
         raise ValueError("SEC filing start date must be on or before the end date")
@@ -236,7 +240,11 @@ def fetch_sec_filings(start, end, get):
     # The index points to the complete SGML submission. Extracting the primary
     # XML from it uses one request per accession even when it has multiple filers.
     rows = []
+    newly_processed = {}
     for accession, (filed_date, path, cik) in filings.items():
+        filed = filed_date.isoformat()
+        if processed is not None and processed.get(accession) == filed:
+            continue
         try:
             payload = get(f"{ARCHIVE}/{path}")
         except HTTPError as error:
@@ -245,4 +253,7 @@ def fetch_sec_filings(start, end, get):
             payload = get(f"{ARCHIVE}/edgar/data/{cik}/{accession.replace('-', '')}/{accession}.txt")
         ownership = _read_document(payload, accession, filed_date)
         rows.extend(_transactions(ownership, accession, cik, filed_date))
+        newly_processed[accession] = filed
+    if processed is not None:
+        processed.update(newly_processed)
     return rows

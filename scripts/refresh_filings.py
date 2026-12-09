@@ -156,15 +156,27 @@ def read_feed(output):
     return feed
 
 
-def check_window(state, latest):
+def check_window(kind, state, latest):
     previous = state.get("checkedThrough")
     if not previous:
-        return latest - timedelta(days=5), latest
+        if kind == "congress":
+            return latest - timedelta(days=5), latest
+        start = latest
+        while start.weekday() >= 5:
+            start -= timedelta(days=1)
+        return start, latest
     last = iso_date(previous)
     if last > latest:
         raise ValueError("Requested date is earlier than the source checkpoint")
-    start = max(last - timedelta(days=1), latest - timedelta(days=RETAIN_DAYS - 1))
-    return start, min(latest, start + timedelta(days=5))
+    earliest = latest - timedelta(days=RETAIN_DAYS - 1)
+    if kind == "congress":
+        start = max(last - timedelta(days=1), earliest)
+        return start, min(latest, start + timedelta(days=5))
+    last = max(last, earliest)
+    following = last + timedelta(days=1)
+    while following < latest and following.weekday() >= 5:
+        following += timedelta(days=1)
+    return max(earliest, last - timedelta(days=1)), min(following, latest)
 
 
 def write_feed(output, feed):
@@ -203,8 +215,14 @@ def main():
         if args.source and kind != args.source:
             continue
         try:
-            start, end = check_window(feed["sources"][kind], latest)
-            records = list(fetch(start, end, download))
+            state = feed["sources"][kind]
+            start, end = check_window(kind, state, latest)
+            processed = None
+            if kind == "corporate":
+                processed = dict(state.get("processed", {}))
+                records = list(fetch(start, end, download, processed=processed))
+            else:
+                records = list(fetch(start, end, download))
             seen = set()
             for record in records:
                 validate(record, kind)
@@ -222,6 +240,11 @@ def main():
             "checkedThrough": end.isoformat(),
             "checkedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }
+        if processed is not None:
+            cutoff = (end - timedelta(days=2)).isoformat()
+            feed["sources"][kind]["processed"] = {
+                accession: filed for accession, filed in processed.items() if filed >= cutoff
+            }
         successful.append(end)
         print(f"{kind}: {len(records)} transactions from {start} through {end}.")
 
