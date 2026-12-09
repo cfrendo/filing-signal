@@ -1,0 +1,80 @@
+name: Refresh filings and publish
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '37 11 * * *'
+  workflow_dispatch:
+    inputs:
+      refresh:
+        description: Check official sources before publishing
+        type: boolean
+        default: true
+
+concurrency:
+  group: filing-signal-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pages: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - name: Install PDF extraction tool if needed
+        if: github.event_name == 'schedule' || inputs.refresh
+        run: |
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+
+      - name: Refresh each filing source
+        if: github.event_name == 'schedule' || inputs.refresh
+        env:
+          SEC_CONTACT_EMAIL: ${{ vars.SEC_CONTACT_EMAIL }}
+        run: python3 scripts/refresh_filings.py
+
+      - name: Validate the files to publish
+        run: |
+          python3 scripts/refresh_filings.py --validate-only
+          node --check dist/app.js
+          node --check dist/filings.js
+
+      - name: Save the updated snapshot on main
+        if: github.event_name == 'schedule' || inputs.refresh
+        run: |
+          if ! git diff --quiet -- dist/filings.js; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh public filing snapshot' -- dist/filings.js
+            git push origin HEAD:main
+          fi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
