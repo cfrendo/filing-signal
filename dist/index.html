@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore public U.S. congressional trade disclosures and corporate insider filings.">
+  <meta name="theme-color" content="#f5f7f8">
+  <title>Filing Signal — Public trade disclosures</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="filings.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="#overview" class="brand" aria-label="Filing Signal home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Filing<span class="brand-accent">Signal</span></span></a>
+      <nav class="navigation" aria-label="Main navigation">
+        <a href="#overview" data-nav="overview" aria-current="page">Overview</a>
+        <a href="#watchlist" data-nav="watchlist">Watchlist <span id="nav-count" class="nav-count" hidden></span></a>
+        <a href="#sources" data-nav="sources">Sources</a>
+      </nav>
+      <span class="snapshot"><i aria-hidden="true"></i><span id="feed-badge">Historical sample</span></span>
+    </div>
+  </header>
+  <main id="main" class="shell">
+    <section id="overview-view" aria-labelledby="overview-title">
+      <div class="hero">
+        <div class="hero-copy">
+          <div class="hero-label"><span aria-hidden="true"></span> U.S. PUBLIC DISCLOSURES</div>
+          <h1 id="overview-title">Follow the filings.</h1>
+          <p>Explore stock trades disclosed by members of Congress and corporate insiders. Go from a ticker to the original filing.</p>
+          <a class="hero-link" href="#transactions">Explore transactions</a>
+        </div>
+        <div class="chart-panel">
+          <div class="chart-heading">
+            <div><h2>Filing activity</h2><p id="chart-period">By report month</p></div>
+            <div class="chart-legend"><span><i class="legend-buy"></i> Purchases</span><span><i class="legend-sell"></i> Sales</span></div>
+          </div>
+          <div id="chart" class="chart" role="img"></div>
+        </div>
+      </div>
+      <div id="summary" class="summary" aria-label="Feed summary"></div>
+    </section>
+    <section id="watchlist-view" aria-labelledby="watchlist-title" class="view-intro" hidden>
+      <h1 id="watchlist-title">Watchlist</h1>
+      <p>Review disclosures involving the tickers you follow. Your watchlist is saved in this browser.</p>
+      <div id="watchlist-tickers" class="watchlist-tickers" aria-label="Followed tickers"></div>
+    </section>
+    <section id="transactions" class="transactions panel" aria-labelledby="transactions-title">
+      <div class="panel-heading">
+        <div><h2 id="transactions-title">Transaction feed</h2><p id="transactions-description">Search the sample and open any row to review its disclosure.</p></div>
+        <button id="export" class="button button-outline" type="button"><span data-icon="download"></span> Export CSV</button>
+      </div>
+      <div class="feed-tools">
+        <div class="segments" role="group" aria-label="Disclosure type">
+          <button data-category="all" type="button" aria-pressed="true">All trades</button>
+          <button data-category="congress" type="button" aria-pressed="false">Congress</button>
+          <button data-category="corporate" type="button" aria-pressed="false">Corporate insiders</button>
+        </div>
+        <div class="filters">
+          <label class="search"><span data-icon="search"></span><span class="visually-hidden">Search by ticker, company, or name</span><input id="search" type="search" placeholder="Search tickers, companies, or people" autocomplete="off"></label>
+          <label class="select"><span class="visually-hidden">Trade direction</span><select id="direction"><option value="all">Any direction</option><option value="buy">Purchases</option><option value="sell">Sales</option></select><span data-icon="chevron"></span></label>
+          <label class="select"><span class="visually-hidden">Sort transactions</span><select id="sort"><option value="filed">Latest filed</option><option value="traded">Latest traded</option><option value="value">Largest value</option></select><span data-icon="chevron"></span></label>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Ticker</th><th scope="col">Reporter</th><th scope="col">Direction</th><th scope="col" id="th-traded">Trade date</th><th scope="col" id="th-filed" aria-sort="descending">Filed</th><th scope="col" id="th-value">Value</th><th scope="col"><span class="visually-hidden">Follow ticker</span></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div id="empty" class="empty" hidden><span data-icon="search"></span><h3 id="empty-title"></h3><p id="empty-description"></p><button id="empty-action" class="button button-outline" type="button"></button></div>
+      <div class="table-footer">
+        <p id="result-count" role="status"></p>
+        <div id="pagination" class="pagination" aria-label="Transaction pages" hidden>
+          <button type="button" id="previous" class="button button-outline page-button" aria-label="Previous page"><span data-icon="left"></span></button>
+          <span id="page-status"></span>
+          <button type="button" id="next" class="button button-outline page-button" aria-label="Next page"><span data-icon="right"></span></button>
+        </div>
+      </div>
+    </section>
+    <section id="sources-view" aria-labelledby="sources-title" hidden>
+      <div class="view-intro"><h1 id="sources-title">Sources and methodology</h1><p>Each transaction links to the filing that reported it.</p></div>
+      <div class="sources-grid">
+        <article class="panel source-card"><span class="source-icon" data-icon="building"></span><h2>Congressional trades</h2><p>The feed covers selected stock trades from House Periodic Transaction Reports, including those disclosed on behalf of family members. It preserves the reported dollar range and shows trade and filing dates separately.</p><div class="source-links"><a href="https://disclosures-clerk.house.gov/FinancialDisclosure" target="_blank" rel="noopener noreferrer">House financial disclosures</a><a href="https://efdsearch.senate.gov/search/" target="_blank" rel="noopener noreferrer">Senate financial disclosures</a></div></article>
+        <article class="panel source-card"><span class="source-icon" data-icon="document"></span><h2>Corporate insider trades</h2><p>SEC Form 4 records changes in beneficial ownership by corporate insiders. For purchases and sales in the feed, the displayed value is the sum of shares times price across reported lots, rounded to the nearest dollar.</p><div class="source-links"><a href="https://www.sec.gov/edgar/search/" target="_blank" rel="noopener noreferrer">SEC EDGAR filing search</a></div></article>
+        <article class="panel source-card"><span class="source-icon" data-icon="info"></span><h2>Coverage and updates</h2><p>The feed checks sources daily and keeps 45 days of transactions for each refreshed source. It covers supported filing formats and can miss filings. Sorting by value uses the midpoint of each reported range.</p><ul id="feed-status" class="feed-status"></ul></article>
+      </div>
+    </section>
+    <footer class="site-footer"><span>Filing Signal · U.S. public disclosures</span><a href="#sources">Sources and methodology</a></footer>
+  </main>
+  <dialog id="detail" class="detail" aria-labelledby="detail-title">
+    <div class="dialog-body">
+      <button id="close-detail" class="icon-button dialog-close" type="button" aria-label="Close transaction details" data-icon="close"></button>
+      <p id="detail-type" class="detail-type"></p>
+      <h2 id="detail-title"></h2>
+      <p id="detail-company" class="detail-company"></p>
+      <dl id="detail-fields" class="detail-fields"></dl>
+      <p id="detail-note" class="detail-note"></p>
+      <div class="detail-actions"><a id="detail-source" class="button button-primary" target="_blank" rel="noopener noreferrer"><span data-icon="external"></span> Original filing</a><button type="button" class="button button-outline" id="detail-follow"></button></div>
+    </div>
+  </dialog>
+  <div id="announcement" class="visually-hidden" role="status"></div>
+</body>
+</html>
