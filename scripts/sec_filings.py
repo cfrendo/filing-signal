@@ -2,15 +2,21 @@
 
 import re
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from hashlib import sha256
+from io import BytesIO, TextIOWrapper
 from urllib.error import HTTPError
 from xml.etree import ElementTree
+from zipfile import BadZipFile, ZipFile
 
 
 ARCHIVE = "https://www.sec.gov/Archives"
-INDEX_HEADER = "CIK|Company Name|Form Type|Date Filed|Filename"
+INDEX_HEADERS = {
+    ("cik", "company name", "form type", "date filed", "filename"),
+    ("cik", "company name", "form type", "date filed", "file name"),
+}
+MAX_INDEX_BYTES = 64 * 1024 * 1024
 INDEX_PATH = re.compile(r"edgar/data/(\d{1,10})/(\d{10}-\d{2}-\d{6})\.txt")
 SUBMISSION_HEADER = re.compile(rb"(?m)^ACCESSION NUMBER:[ \t]*(\d{10}-\d{2}-\d{6})[ \t\r]*$")
 SUBMISSION_DATE = re.compile(rb"(?m)^FILED AS OF DATE:[ \t]*(\d{8})[ \t\r]*$")
@@ -20,29 +26,52 @@ DECIMAL = re.compile(r"\+?(?:\d+(?:\.\d*)?|\.\d+)", re.ASCII)
 DIRECTIONS = {("P", "A"): "buy", ("S", "D"): "sell"}
 
 
-def _index_filings(payload, url):
-    # Master indexes may contain Latin-1 company names. Only ASCII fields are used.
-    lines = payload.decode("latin-1").splitlines()
+def _read_index_archive(payload, url):
     try:
-        header = next(index for index, line in enumerate(lines) if line.strip() == INDEX_HEADER)
-    except StopIteration as error:
-        raise ValueError(f"Invalid SEC master index at {url}") from error
+        with ZipFile(BytesIO(payload)) as archive:
+            matches = [entry for entry in archive.infolist() if entry.filename == "master.idx"]
+            if len(matches) != 1:
+                raise ValueError(f"Expected one master.idx in SEC index archive at {url}")
+            entry = matches[0]
+            if entry.file_size > MAX_INDEX_BYTES:
+                raise ValueError(f"Expanded SEC index exceeds {MAX_INDEX_BYTES} bytes at {url}")
+            with archive.open(entry) as index:
+                data = index.read(MAX_INDEX_BYTES + 1)
+            if len(data) != entry.file_size or len(data) > MAX_INDEX_BYTES:
+                raise ValueError(f"Unexpected expanded SEC index size at {url}")
+            return data
+    except BadZipFile as error:
+        signature = payload[:4].hex() or "empty"
+        raise ValueError(f"Invalid SEC index archive at {url} ({len(payload)} bytes, signature {signature})") from error
 
-    for line in lines[header + 1:]:
-        line = line.strip()
-        if not line or set(line) == {"-"}:
-            continue
-        fields = line.rsplit("|", 3)
-        if len(fields) != 4 or "|" not in fields[0]:
-            raise ValueError(f"Malformed entry in SEC master index at {url}")
-        _, form_type, filed, path = fields
-        # A Form 4/A may repeat original transactions. It is not a new filing for the feed.
-        if form_type != "4":
-            continue
-        match = INDEX_PATH.fullmatch(path)
-        if not match:
-            raise ValueError(f"Unexpected Form 4 path in SEC master index at {url}: {path}")
-        yield date.fromisoformat(filed), path, match.group(1), match.group(2)
+
+def _index_filings(payload, url):
+    # Master indexes can contain Latin-1 company names. Only ASCII fields are used.
+    with TextIOWrapper(BytesIO(payload.removeprefix(b"\xef\xbb\xbf")), encoding="latin-1") as lines:
+        for line in lines:
+            columns = tuple(column.strip().casefold() for column in line.split("|"))
+            if columns in INDEX_HEADERS:
+                break
+        else:
+            signature = payload[:4].hex() or "empty"
+            raise ValueError(f"Invalid SEC master index at {url} ({len(payload)} bytes, signature {signature})")
+
+        for line in lines:
+            line = line.strip()
+            if not line.strip("-"):
+                continue
+            fields = line.rsplit("|", 3)
+            if len(fields) != 4 or "|" not in fields[0]:
+                raise ValueError(f"Malformed entry in SEC master index at {url}")
+            _, form_type, filed, path = fields
+            # A Form 4/A may repeat original transactions. It is not a new filing for the feed.
+            if form_type.strip() != "4":
+                continue
+            path = path.strip()
+            match = INDEX_PATH.fullmatch(path)
+            if not match:
+                raise ValueError(f"Unexpected Form 4 path in SEC master index at {url}: {path}")
+            yield date.fromisoformat(filed.strip()), path, match.group(1), match.group(2)
 
 
 def _read_document(payload, accession, filed_date):
@@ -185,25 +214,18 @@ def fetch_sec_filings(start, end, get):
     """Fetch eligible Form 4 transactions for inclusive EDGAR filing dates.
 
     The caller supplies the rate-limited SEC client and its declared User-Agent.
-    EDGAR publishes indexes after the close of each filing day. Missing daily
-    indexes are normal on SEC holidays and before an index has been published.
-    A missing or unreadable submission already listed in an index aborts the run.
+    The full-index archive covers the quarter through the last published index.
+    A missing or unreadable index or indexed submission aborts the run.
     """
     if start > end:
         raise ValueError("SEC filing start date must be on or before the end date")
     filings = {}
-    for offset in range((end - start).days + 1):
-        day = start + timedelta(days=offset)
-        if day.weekday() >= 5:
-            continue
-        quarter = (day.month - 1) // 3 + 1
-        url = f"{ARCHIVE}/edgar/daily-index/{day.year}/QTR{quarter}/master.{day:%Y%m%d}.idx"
-        try:
-            payload = get(url)
-        except HTTPError as error:
-            if error.code == 404:
-                continue
-            raise
+    first_quarter = start.year * 4 + (start.month - 1) // 3
+    last_quarter = end.year * 4 + (end.month - 1) // 3
+    for quarter_number in range(first_quarter, last_quarter + 1):
+        year, quarter = divmod(quarter_number, 4)
+        url = f"{ARCHIVE}/edgar/full-index/{year}/QTR{quarter + 1}/master.zip"
+        payload = _read_index_archive(get(url), url)
         for filed_date, path, cik, accession in _index_filings(payload, url):
             if not start <= filed_date <= end:
                 continue

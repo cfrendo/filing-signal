@@ -38,7 +38,8 @@ def download(url):
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", contact, re.ASCII) or not contact.isascii():
             raise ValueError("Set SEC_CONTACT_EMAIL to a monitored contact for SEC EDGAR requests")
         user_agent = f"Filing Signal {contact}"
-    request = Request(url, headers={"User-Agent": user_agent})
+    request = Request(url)
+    request.add_unredirected_header("User-Agent", user_agent)
     for delay in (1, 3, None):
         time.sleep(0.35)
         try:
