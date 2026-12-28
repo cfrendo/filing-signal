@@ -2,12 +2,12 @@
 const filingFeed = {
   "sources": {
     "congress": {
-      "checkedThrough": "2026-12-26",
-      "checkedAt": "2026-12-27T17:29:42+00:00"
+      "checkedThrough": "2026-12-27",
+      "checkedAt": "2026-12-28T21:41:06+00:00"
     },
     "corporate": {
-      "checkedThrough": "2026-12-26",
-      "checkedAt": "2026-12-27T17:29:43+00:00",
+      "checkedThrough": "2026-12-27",
+      "checkedAt": "2026-12-28T21:41:08+00:00",
       "processed": {}
     }
   },
@@ -137763,42 +137763,6 @@ const filingFeed = {
       "person": "Arthur D. Levinson",
       "direction": "sell",
       "source": "https://www.sec.gov/Archives/edgar/data/320193/000114036126044773/xslF345X06/form4.xml",
-      "curated": true
-    },
-    {
-      "id": "meta-2026-11-09-olivan",
-      "ticker": "META",
-      "company": "Meta Platforms",
-      "role": "Chief Operating Officer",
-      "tradeDate": "2026-11-09",
-      "filedDate": "2026-11-12",
-      "shares": 1575,
-      "price": 631.03,
-      "value": 993872.25,
-      "plan": true,
-      "lotCount": 5,
-      "kind": "corporate",
-      "person": "Javier Olivan",
-      "direction": "sell",
-      "source": "https://www.sec.gov/Archives/edgar/data/1326801/000095010326017398/xslF345X06/ownership.xml",
-      "curated": true
-    },
-    {
-      "id": "aapl-2026-11-10-newstead",
-      "ticker": "AAPL",
-      "company": "Apple",
-      "role": "SVP, General Counsel and Government Affairs",
-      "tradeDate": "2026-11-10",
-      "filedDate": "2026-11-12",
-      "shares": 2399,
-      "price": 351.36,
-      "value": 842912.64,
-      "plan": true,
-      "lotCount": 1,
-      "kind": "corporate",
-      "person": "Jennifer Newstead",
-      "direction": "sell",
-      "source": "https://www.sec.gov/Archives/edgar/data/320193/000114036126043484/xslF345X06/form4.xml",
       "curated": true
     }
   ]
