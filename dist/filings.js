@@ -2,12 +2,12 @@
 const filingFeed = {
   "sources": {
     "congress": {
-      "checkedThrough": "2026-12-28",
-      "checkedAt": "2026-12-29T19:03:49+00:00"
+      "checkedThrough": "2026-12-29",
+      "checkedAt": "2026-12-30T18:41:21+00:00"
     },
     "corporate": {
-      "checkedThrough": "2026-12-28",
-      "checkedAt": "2026-12-29T19:06:57+00:00",
+      "checkedThrough": "2026-12-29",
+      "checkedAt": "2026-12-30T18:41:23+00:00",
       "processed": {
         "0001437749-26-040769": "2026-12-28",
         "0001437749-26-040771": "2026-12-28",
@@ -4525,6 +4525,24 @@ const filingFeed = {
       "plan": false,
       "lotCount": 1,
       "source": "https://www.sec.gov/Archives/edgar/data/2055928/000002953426000106/0000029534-26-000106-index.htm"
+    },
+    {
+      "id": "house-20038113-a5b033e127d3536b-1",
+      "kind": "congress",
+      "chamber": "House",
+      "person": "David J. Taylor",
+      "role": "U.S. Representative",
+      "district": "OH-02",
+      "filedDate": "2026-12-28",
+      "source": "https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/2026/20038113.pdf#page=1",
+      "ticker": "MPC",
+      "company": "Marathon Petroleum Corporation Common Stock",
+      "direction": "buy",
+      "tradeDate": "2026-12-21",
+      "notificationDate": "2026-12-24",
+      "minValue": 1001,
+      "maxValue": 15000,
+      "notes": "David Taylor Trust > Sardinia Ready Mix 401(k) - Dave"
     },
     {
       "id": "sec-0002169531-26-000002-2026-12-21-buy-69d7d750fb246170",
